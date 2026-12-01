@@ -1,0 +1,90 @@
+g++ -std=c++17 main.cpp array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp Rbtree.cpp Chaintable.cpp Cuckootable.cpp -o dbms
+
+./dbms --file data.txt --query 'SPUSH mystack first'
+./dbms --file data.txt --query 'SPUSH mystack second'
+./dbms --file data.txt --query 'SPOP mystack'
+
+./dbms --file data.bin --format binary --query 'SPUSH mystack first'
+./dbms --file data.bin --format binary --query 'SPUSH mystack second'
+./dbms --file data.bin --format binary --query 'SPEEK mystack'
+
+bash coverage.sh boost
+bash coverage.sh google
+bash coverage.sh catch
+
+xdg-open build/boost/coverage.html
+xdg-open build/google/coverage.html
+xdg-open build/catch/coverage.html
+
+==============================================================================================
+
+rm -rf build
+mkdir build
+cd build
+cmake ..
+cmake --build . -j$(nproc)
+./test_boost
+./main --file data.txt --query "SPUSH mystack hello"
+
+============================================================================
+g++ -std=c++17 -I. tests/tests_boost.cpp \
+    array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp \
+    Rbtree.cpp Chaintable.cpp Cuckootable.cpp \
+    -o test_boost -pthread
+
+./test_boost
+
+
+g++ -std=c++17 -I. tests/tests_google.cpp \
+    array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp \
+    Rbtree.cpp Chaintable.cpp Cuckootable.cpp \
+    -o test_google -lgtest -lgtest_main -pthread
+
+./test_google
+
+
+g++ -std=c++17 -I. tests/tests_catch.cpp \
+    array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp \
+    Rbtree.cpp Chaintable.cpp Cuckootable.cpp \
+    -o test_catch -lCatch2Main -lCatch2
+
+./test_catch
+
+
+g++ -std=c++17 -O3 -I. benchmark.cpp \
+    array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp \
+    Rbtree.cpp Chaintable.cpp Cuckootable.cpp \
+    -o benchmark -lbenchmark -lpthread
+
+./benchmark
+
+======================================================
+linters
+
+cppcheck --enable=all --std=c++17 -I. \
+    --suppress=missingIncludeSystem \
+    --xml *.cpp 2> cppcheck.xml
+
+cppcheck-htmlreport --file=cppcheck.xml \
+    --title="Отчёт cppcheck" \
+    --report-dir=cppcheck_html
+
+xdg-open cppcheck_html/index.html
+
+
+
+mkdir -p build_lint && cd build_lint
+cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..
+
+clang-tidy -p . ../array.cpp ../stack.cpp ../Cuckootable.cpp
+
+=================================================
+g++ -std=c++17 main.cpp array.cpp linkedList.cpp doublyList.cpp stack.cpp Queue.cpp \
+    Rbtree.cpp Chaintable.cpp Cuckootable.cpp -o dbms
+
+./dbms --file data.txt --query 'SPUSH mystack first'
+./dbms --file data.txt --query 'SPUSH mystack second'
+./dbms --file data.txt --query 'PRINT mystack'      # -> second first
+./dbms --file data.txt --query 'LOAD mystack'       # OK
+./dbms --file data.bin --format binary --query 'SPUSH mystack alpha'
+./dbms --file data.bin --format binary --query 'PRINT mystack'   # -> alpha
