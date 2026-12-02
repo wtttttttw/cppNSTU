@@ -253,6 +253,305 @@ mod forward_list_tests {
         list.insert_before("b", "a".into());
         assert_eq!(list.get_first(), "a");
     }
+
+    #[test]
+    fn remove_head_element() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove("a");
+        assert_eq!(list.get_first(), "b");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("a"));
+    }
+
+
+    #[test]
+    fn remove_nonexistent_element() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove("missing");
+        // Список не должен измениться
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_single_element() {
+        let mut list = ForwardList::new();
+        list.push_back("only".into());
+        list.remove("only");
+        assert_eq!(list.get_first(), "EMPTY");
+        assert_eq!(list.get_last(), "EMPTY");
+    }
+
+    #[test]
+    fn insert_before_nonexistent() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.insert_before("missing", "x".into());
+        // Список не должен измениться
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "a");
+    }
+
+    #[test]
+    fn insert_after_nonexistent() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.insert_after("missing", "x".into());
+        // Список не должен измениться
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "a");
+    }
+
+    #[test]
+    fn pop_back_single_element() {
+        let mut list = ForwardList::new();
+        list.push_back("only".into());
+        assert_eq!(list.pop_back(), "only");
+        assert_eq!(list.get_first(), "EMPTY");
+    }
+
+    #[test]
+    fn pop_back_multiple_elements() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        assert_eq!(list.pop_back(), "c");
+        assert_eq!(list.pop_back(), "b");
+        assert_eq!(list.pop_back(), "a");
+        assert_eq!(list.pop_back(), "EMPTY");
+    }
+
+    #[test]
+    fn get_first_empty() {
+        let list = ForwardList::new();
+        assert_eq!(list.get_first(), "EMPTY");
+    }
+
+    #[test]
+    fn get_last_empty() {
+        let list = ForwardList::new();
+        assert_eq!(list.get_last(), "EMPTY");
+    }
+
+    #[test]
+    fn find_empty_list() {
+        let list = ForwardList::new();
+        assert!(!list.find("anything"));
+    }
+
+    #[test]
+    fn find_in_middle() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        assert!(list.find("b"));
+    }
+
+    #[test]
+    fn binary_serialization_multiple_elements() {
+        let mut list = ForwardList::new();
+        list.push_back("first".into());
+        list.push_back("middle".into());
+        list.push_back("last".into());
+        let file = "test_forward_multi.bin";
+        assert!(list.save_binary(file));
+
+        let mut loaded = ForwardList::new();
+        assert!(loaded.load_binary(file));
+        assert_eq!(loaded.get_first(), "first");
+        assert_eq!(loaded.get_last(), "last");
+        assert!(loaded.find("middle"));
+        remove_file(file);
+    }
+
+    #[test]
+    fn text_serialization_empty() {
+        let list = ForwardList::new();
+        let file = "test_forward_empty.txt";
+        assert!(list.save_to_file(file));
+
+        let mut loaded = ForwardList::new();
+        assert!(loaded.load_from_file(file));
+        assert_eq!(loaded.get_first(), "EMPTY");
+        remove_file(file);
+    }
+
+    #[test]
+    fn load_wrong_type_forward() {
+        let mut arr = data_structures::MyArray::new();
+        arr.create();
+        arr.push_back("x".into());
+        let file = "test_wrong_fwd.txt";
+        assert!(arr.save_to_file(file));
+        let mut list = ForwardList::new();
+        assert!(!list.load_from_file(file));
+        remove_file(file);
+    }
+
+    #[test]
+    fn many_pushes_and_pops() {
+        let mut list = ForwardList::new();
+        for i in 0..50 {
+            list.push_back(format!("v{i}"));
+        }
+        assert_eq!(list.get_first(), "v0");
+        assert_eq!(list.get_last(), "v49");
+        for _ in 0..50 {
+            list.pop_front();
+        }
+        assert_eq!(list.get_first(), "EMPTY");
+    }
+    
+        #[test]
+    fn print_empty_and_nonempty() {
+        // Печать пустого списка
+        let list = ForwardList::new();
+        list.print();
+
+        // Печать непустого списка
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.print();
+    }
+
+    #[test]
+    fn insert_before_second_element() {
+        // Покрывает found = true в цикле insert_before
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("c".into());
+        list.insert_before("c", "b".into());
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        // Проверка порядка: a -> b -> c
+        list.pop_front();
+        assert_eq!(list.pop_front(), "b");
+    }
+
+    #[test]
+    fn insert_after_middle_element() {
+        // Покрывает cur = &mut node.next и успешную вставку
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("c".into());
+        list.insert_after("a", "b".into());
+        list.pop_front();
+        assert_eq!(list.pop_front(), "b");
+        assert_eq!(list.pop_front(), "c");
+    }
+
+    #[test]
+    fn default_constructor() {
+        // Покрывает Default::default()
+        let list: ForwardList = Default::default();
+        assert_eq!(list.get_first(), "EMPTY");
+    }
+    
+        #[test]
+    fn remove_after_middle() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_after("a");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_after_head() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("a");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "a");
+    }
+
+    #[test]
+    fn remove_after_last() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("b");
+        // Ничего не должно удалиться (нет next)
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_after_nonexistent() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("missing");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_middle() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_before("c");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_before_head() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_before("a");
+        // Ничего не должно удалиться (нет элемента перед head)
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_last() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_before("c");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_before_nonexistent() {
+        let mut list = ForwardList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_before("missing");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_single_element() {
+        let mut list = ForwardList::new();
+        list.push_back("only".into());
+        list.remove_before("only");
+        assert_eq!(list.get_first(), "only");
+    }
+
 }
 
 // ============================================================================
@@ -346,6 +645,102 @@ mod double_list_tests {
         assert_eq!(list.get_last(), "EMPTY");
         assert_eq!(list.pop_front(), "EMPTY");
         assert_eq!(list.pop_back(), "EMPTY");
+    }
+    
+        #[test]
+    fn remove_after_middle() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_after("a");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_after_head() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("a");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "a");
+    }
+
+    #[test]
+    fn remove_after_last() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("b");
+        // Ничего не должно удалиться
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_after_nonexistent() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_after("missing");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_middle() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_before("c");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_before_head() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_before("a");
+        // Ничего не должно удалиться
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_last() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.push_back("c".into());
+        list.remove_before("c");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "c");
+        assert!(!list.find("b"));
+    }
+
+    #[test]
+    fn remove_before_nonexistent() {
+        let mut list = DoubleList::new();
+        list.push_back("a".into());
+        list.push_back("b".into());
+        list.remove_before("missing");
+        assert_eq!(list.get_first(), "a");
+        assert_eq!(list.get_last(), "b");
+    }
+
+    #[test]
+    fn remove_before_single_element() {
+        let mut list = DoubleList::new();
+        list.push_back("only".into());
+        list.remove_before("only");
+        assert_eq!(list.get_first(), "only");
     }
 }
 
