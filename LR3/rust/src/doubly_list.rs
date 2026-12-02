@@ -47,6 +47,22 @@ impl DoubleList {
             self.data.remove(pos);
         }
     }
+    
+        pub fn remove_after(&mut self, target: &str) {
+        if let Some(pos) = self.data.iter().position(|x| x == target) {
+            if pos + 1 < self.data.len() {
+                self.data.remove(pos + 1);
+            }
+        }
+    }
+
+    pub fn remove_before(&mut self, target: &str) {
+        if let Some(pos) = self.data.iter().position(|x| x == target) {
+            if pos > 0 {
+                self.data.remove(pos - 1);
+            }
+        }
+    }
 
     pub fn insert_before(&mut self, target: &str, val: String) {
         if let Some(pos) = self.data.iter().position(|x| x == target) {

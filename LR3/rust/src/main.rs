@@ -69,40 +69,40 @@ fn load_all(storage: &mut Storage, opt: &Options) {
     let parts: Vec<&str> = opt.query.split_whitespace().collect();
     if parts.len() < 2 { return; }
     let name = parts[1];
-    
+
     // Стек
     let f = struct_file(&opt.file, "stack", name);
     let mut s = MyStack::new();
     s.create();
     let loaded = if opt.binary { s.load_binary(&f) } else { s.load_from_file(&f) };
     if loaded { storage.stacks.insert(name.to_string(), s); }
-    
+
     // Очередь
     let f = struct_file(&opt.file, "queue", name);
     let mut q = MyQueue::new();
     q.create();
     let loaded = if opt.binary { q.load_binary(&f) } else { q.load_from_file(&f) };
     if loaded { storage.queues.insert(name.to_string(), q); }
-    
+
     // Массив
     let f = struct_file(&opt.file, "array", name);
     let mut a = MyArray::new();
     a.create();
     let loaded = if opt.binary { a.load_binary(&f) } else { a.load_from_file(&f) };
     if loaded { storage.arrays.insert(name.to_string(), a); }
-    
+
     // Дерево
     let f = struct_file(&opt.file, "tree", name);
     let mut t = RBTree::new();
     let loaded = if opt.binary { t.load_binary(&f) } else { t.load_from_file(&f) };
     if loaded { storage.trees.insert(name.to_string(), t); }
-    
+
     // Chaintable
     let f = struct_file(&opt.file, "chain", name);
     let mut h = Chaintable::new(10);
     let loaded = if opt.binary { h.load_binary(&f) } else { h.load_from_file(&f) };
     if loaded { storage.chaintables.insert(name.to_string(), h); }
-    
+
     // Cuckootable
     let f = struct_file(&opt.file, "cuckoo", name);
     let mut c = Cuckootable::new(10);
@@ -123,7 +123,7 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
         "SPUSH" => {
             if parts.len() < 3 { return 2; }
             let value = parts[2];
-            let st = storage.stacks.entry(name.to_string()).or_insert_with(MyStack::new);
+            let st = storage.stacks.entry(name.to_string()).or_default();
             st.push(value.to_string());
             let f = struct_file(&opt.file, "stack", name);
             if opt.binary { st.save_binary(&f); } else { st.save_to_file(&f); }
@@ -150,7 +150,7 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
         "QPUSH" => {
             if parts.len() < 3 { return 2; }
             let value = parts[2];
-            let q = storage.queues.entry(name.to_string()).or_insert_with(MyQueue::new);
+            let q = storage.queues.entry(name.to_string()).or_default();
             q.push(value.to_string());
             let f = struct_file(&opt.file, "queue", name);
             if opt.binary { q.save_binary(&f); } else { q.save_to_file(&f); }
@@ -177,7 +177,7 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
         "AADD" => {
             if parts.len() < 3 { return 2; }
             let value = parts[2];
-            let a = storage.arrays.entry(name.to_string()).or_insert_with(MyArray::new);
+            let a = storage.arrays.entry(name.to_string()).or_default();
             a.push_back(value.to_string());
             let f = struct_file(&opt.file, "array", name);
             if opt.binary { a.save_binary(&f); } else { a.save_to_file(&f); }
@@ -199,7 +199,7 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
         "TADD" => {
             if parts.len() < 3 { return 2; }
             let key = parts[2];
-            let t = storage.trees.entry(name.to_string()).or_insert_with(RBTree::new);
+            let t = storage.trees.entry(name.to_string()).or_default();
             t.insert(key.to_string());
             let f = struct_file(&opt.file, "tree", name);
             if opt.binary { t.save_binary(&f); } else { t.save_to_file(&f); }
@@ -302,10 +302,9 @@ fn main() {
     };
 
     let mut storage = Storage::new();
-    
-    // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: загружаем данные из файлов ПЕРЕД выполнением команды
+
     load_all(&mut storage, &opt);
-    
+
     let rc = run_query(&mut storage, &opt.query, &opt);
     std::process::exit(rc);
 }
