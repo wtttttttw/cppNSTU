@@ -1,8 +1,7 @@
-use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Chaintable {
     buckets: Vec<Vec<(String, String)>>,
     capacity: usize,
@@ -77,14 +76,10 @@ impl Chaintable {
 
     pub fn save_to_file(&self, file_name: &str) -> bool {
         if let Ok(mut f) = File::create(file_name) {
-            if writeln!(f, "H").is_err() {
-                return false;
-            }
+            if writeln!(f, "H").is_err() { return false; }
             for bucket in &self.buckets {
                 for (k, v) in bucket {
-                    if writeln!(f, "{k} {v}").is_err() {
-                        return false;
-                    }
+                    if writeln!(f, "{k} {v}").is_err() { return false; }
                 }
             }
             return true;
@@ -97,13 +92,13 @@ impl Chaintable {
             Ok(f) => f,
             Err(_) => return false,
         };
-        let mut reader = std::io::BufReader::new(file);
+        let mut reader = BufReader::new(file);
         let mut marker = String::new();
         if reader.read_line(&mut marker).is_err() || marker.trim() != "H" {
             return false;
         }
         let mut loaded = Self::new(self.capacity);
-        for line in std::io::BufRead::lines(reader) {
+        for line in reader.lines() {
             match line {
                 Ok(l) => {
                     let parts: Vec<&str> = l.splitn(2, ' ').collect();
@@ -120,9 +115,7 @@ impl Chaintable {
 
     pub fn save_binary(&self, file_name: &str) -> bool {
         if let Ok(mut f) = File::create(file_name) {
-            if f.write_all(b"H").is_err() {
-                return false;
-            }
+            if f.write_all(b"H").is_err() { return false; }
             let mut items: Vec<(&str, &str)> = Vec::new();
             for bucket in &self.buckets {
                 for (k, v) in bucket {
@@ -130,18 +123,12 @@ impl Chaintable {
                 }
             }
             let count = items.len() as u32;
-            if f.write_all(&count.to_le_bytes()).is_err() {
-                return false;
-            }
+            if f.write_all(&count.to_le_bytes()).is_err() { return false; }
             for (k, v) in items {
                 for s in [k, v] {
                     let len = s.len() as u32;
-                    if f.write_all(&len.to_le_bytes()).is_err() {
-                        return false;
-                    }
-                    if f.write_all(s.as_bytes()).is_err() {
-                        return false;
-                    }
+                    if f.write_all(&len.to_le_bytes()).is_err() { return false; }
+                    if f.write_all(s.as_bytes()).is_err() { return false; }
                 }
             }
             return true;
@@ -155,13 +142,9 @@ impl Chaintable {
             Err(_) => return false,
         };
         let mut marker = [0u8; 1];
-        if f.read_exact(&mut marker).is_err() || marker[0] != b'H' {
-            return false;
-        }
+        if f.read_exact(&mut marker).is_err() || marker[0] != b'H' { return false; }
         let mut count_bytes = [0u8; 4];
-        if f.read_exact(&mut count_bytes).is_err() {
-            return false;
-        }
+        if f.read_exact(&mut count_bytes).is_err() { return false; }
         let count = u32::from_le_bytes(count_bytes);
         let mut loaded = Self::new(self.capacity);
         for _ in 0..count {
@@ -169,14 +152,10 @@ impl Chaintable {
             let mut v = String::new();
             for s in [&mut k, &mut v] {
                 let mut len_bytes = [0u8; 4];
-                if f.read_exact(&mut len_bytes).is_err() {
-                    return false;
-                }
+                if f.read_exact(&mut len_bytes).is_err() { return false; }
                 let len = u32::from_le_bytes(len_bytes) as usize;
                 let mut buf = vec![0u8; len];
-                if len > 0 && f.read_exact(&mut buf).is_err() {
-                    return false;
-                }
+                if len > 0 && f.read_exact(&mut buf).is_err() { return false; }
                 match String::from_utf8(buf) {
                     Ok(st) => *s = st,
                     Err(_) => return false,

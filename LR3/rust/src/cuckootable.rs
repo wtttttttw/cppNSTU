@@ -1,8 +1,7 @@
-use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Cuckootable {
     table1: Vec<Option<(String, String)>>,
     table2: Vec<Option<(String, String)>>,
@@ -64,7 +63,7 @@ impl Cuckootable {
             }
             let old = self.table1[pos1].take().unwrap();
             self.table1[pos1] = Some(cur_kv);
-            cur_key = old.0;
+            cur_key = old.0.clone();
             cur_kv = old;
 
             let pos2 = self.hash2(&cur_key);
@@ -74,30 +73,43 @@ impl Cuckootable {
             }
             let old = self.table2[pos2].take().unwrap();
             self.table2[pos2] = Some(cur_kv);
-            cur_key = old.0;
+            cur_key = old.0.clone();
             cur_kv = old;
         }
         false
     }
 
-    fn rehash(&mut self) {
+            pub fn insert(&mut self, key: String, value: String) {
+        // 1. Быстрый путь: ключ уже есть -> обновляем на месте (без вытеснений).
+        let h1 = self.hash1(&key);
+        if let Some(e) = self.table1[h1].as_mut() {
+            if e.0 == key {
+                e.1 = value;
+                return;
+            }
+        }
+        let h2 = self.hash2(&key);
+        if let Some(e) = self.table2[h2].as_mut() {
+            if e.0 == key {
+                e.1 = value;
+                return;
+            }
+        }
+
+        // 2. Медленный путь: снимаем чистый snapshot ВСЕХ элементов из self
+        //    (self ещё не тронут — insert_internal на нём не вызывался).
         let mut all_items: Vec<(String, String)> = Vec::new();
-        for slot in &self.table1 {
-            if let Some(ref e) = slot {
-                all_items.push(e.clone());
-            }
+        all_items.push((key, value));
+        for e in self.table1.iter().chain(self.table2.iter()).flatten() {
+            all_items.push(e.clone());
         }
-        for slot in &self.table2 {
-            if let Some(ref e) = slot {
-                all_items.push(e.clone());
-            }
-        }
-        let mut success = false;
+
+        // 3. Перестраиваем в свежую таблицу, увеличивая ёмкость при неудаче.
+        //    insert_internal вызывается только на temp — self не портится.
         let mut new_capacity = self.capacity;
-        while !success {
-            new_capacity *= 2;
+        loop {
             let mut temp = Self::new(new_capacity);
-            success = true;
+            let mut success = true;
             for (k, v) in &all_items {
                 if !temp.insert_internal(k, v) {
                     success = false;
@@ -108,32 +120,20 @@ impl Cuckootable {
                 self.table1 = temp.table1;
                 self.table2 = temp.table2;
                 self.capacity = temp.capacity;
-            }
-        }
-    }
-
-    pub fn insert(&mut self, key: String, value: String) {
-        for _ in 0..10 {
-            if self.insert_internal(&key, &value) {
                 return;
             }
-            self.rehash();
+            new_capacity *= 2;
         }
-        eprintln!("Error: Cuckoo hash cycle detected! Could not insert {key}");
     }
 
     pub fn get(&self, key: &str) -> String {
         let h1 = self.hash1(key);
         if let Some(ref e) = self.table1[h1] {
-            if e.0 == key {
-                return e.1.clone();
-            }
+            if e.0 == key { return e.1.clone(); }
         }
         let h2 = self.hash2(key);
         if let Some(ref e) = self.table2[h2] {
-            if e.0 == key {
-                return e.1.clone();
-            }
+            if e.0 == key { return e.1.clone(); }
         }
         String::from("NOT_FOUND")
     }
@@ -141,16 +141,11 @@ impl Cuckootable {
     pub fn remove(&mut self, key: &str) {
         let h1 = self.hash1(key);
         if let Some(ref e) = self.table1[h1] {
-            if e.0 == key {
-                self.table1[h1] = None;
-                return;
-            }
+            if e.0 == key { self.table1[h1] = None; return; }
         }
         let h2 = self.hash2(key);
         if let Some(ref e) = self.table2[h2] {
-            if e.0 == key {
-                self.table2[h2] = None;
-            }
+            if e.0 == key { self.table2[h2] = None; }
         }
     }
 
@@ -164,40 +159,24 @@ impl Cuckootable {
     pub fn print(&self) {
         println!("--- Cuckoo Hash Table (cap={}) ---", self.capacity);
         println!("Table1:");
-        for (i, slot) in self.table1.iter().enumerate() {
-            if let Some(ref e) = slot {
-                println!("  [{i}] {}:{}", e.0, e.1);
-            }
+        for (i, e) in self.table1.iter().flatten().enumerate() {
+            println!("  [{i}] {}:{}", e.0, e.1);
         }
         println!("Table2:");
-        for (i, slot) in self.table2.iter().enumerate() {
-            if let Some(ref e) = slot {
-                println!("  [{i}] {}:{}", e.0, e.1);
-            }
+        for (i, e) in self.table2.iter().flatten().enumerate() {
+            println!("  [{i}] {}:{}", e.0, e.1);
         }
     }
 
     pub fn save_to_file(&self, file_name: &str) -> bool {
         if let Ok(mut f) = File::create(file_name) {
-            if writeln!(f, "C").is_err() {
-                return false;
+            if writeln!(f, "C").is_err() { return false; }
+            if writeln!(f, "{}", self.capacity).is_err() { return false; }
+            for e in self.table1.iter().flatten() {
+                if writeln!(f, "1 {}:{}", e.0, e.1).is_err() { return false; }
             }
-            if writeln!(f, "{}", self.capacity).is_err() {
-                return false;
-            }
-            for slot in &self.table1 {
-                if let Some(ref e) = slot {
-                    if writeln!(f, "1 {}:{}", e.0, e.1).is_err() {
-                        return false;
-                    }
-                }
-            }
-            for slot in &self.table2 {
-                if let Some(ref e) = slot {
-                    if writeln!(f, "2 {}:{}", e.0, e.1).is_err() {
-                        return false;
-                    }
-                }
+            for e in self.table2.iter().flatten() {
+                if writeln!(f, "2 {}:{}", e.0, e.1).is_err() { return false; }
             }
             return true;
         }
@@ -209,21 +188,17 @@ impl Cuckootable {
             Ok(f) => f,
             Err(_) => return false,
         };
-        let mut reader = std::io::BufReader::new(file);
+        let mut reader = BufReader::new(file);
         let mut marker = String::new();
-        if reader.read_line(&mut marker).is_err() || marker.trim() != "C" {
-            return false;
-        }
+        if reader.read_line(&mut marker).is_err() || marker.trim() != "C" { return false; }
         let mut cap_str = String::new();
-        if reader.read_line(&mut cap_str).is_err() {
-            return false;
-        }
+        if reader.read_line(&mut cap_str).is_err() { return false; }
         let cap: usize = match cap_str.trim().parse() {
             Ok(c) => c,
             Err(_) => return false,
         };
         let mut loaded = Self::new(cap);
-        for line in std::io::BufRead::lines(reader) {
+        for line in reader.lines() {
             match line {
                 Ok(l) => {
                     let parts: Vec<&str> = l.splitn(2, ' ').collect();
@@ -243,51 +218,26 @@ impl Cuckootable {
 
     pub fn save_binary(&self, file_name: &str) -> bool {
         if let Ok(mut f) = File::create(file_name) {
-            if f.write_all(b"C").is_err() {
-                return false;
-            }
+            if f.write_all(b"C").is_err() { return false; }
             let cap = self.capacity as u32;
-            if f.write_all(&cap.to_le_bytes()).is_err() {
-                return false;
-            }
+            if f.write_all(&cap.to_le_bytes()).is_err() { return false; }
             let mut count = 0u32;
-            for slot in self.table1.iter().chain(self.table2.iter()) {
-                if slot.is_some() {
-                    count += 1;
-                }
+            for _ in self.table1.iter().flatten() { count += 1; }
+            for _ in self.table2.iter().flatten() { count += 1; }
+            if f.write_all(&count.to_le_bytes()).is_err() { return false; }
+            for e in self.table1.iter().flatten() {
+                if f.write_all(&[1u8]).is_err() { return false; }
+                let combined = format!("{}:{}", e.0, e.1);
+                let len = combined.len() as u32;
+                if f.write_all(&len.to_le_bytes()).is_err() { return false; }
+                if f.write_all(combined.as_bytes()).is_err() { return false; }
             }
-            if f.write_all(&count.to_le_bytes()).is_err() {
-                return false;
-            }
-            for slot in &self.table1 {
-                if let Some(ref e) = slot {
-                    if f.write_all(&[1u8]).is_err() {
-                        return false;
-                    }
-                    let combined = format!("{}:{}", e.0, e.1);
-                    let len = combined.len() as u32;
-                    if f.write_all(&len.to_le_bytes()).is_err() {
-                        return false;
-                    }
-                    if f.write_all(combined.as_bytes()).is_err() {
-                        return false;
-                    }
-                }
-            }
-            for slot in &self.table2 {
-                if let Some(ref e) = slot {
-                    if f.write_all(&[2u8]).is_err() {
-                        return false;
-                    }
-                    let combined = format!("{}:{}", e.0, e.1);
-                    let len = combined.len() as u32;
-                    if f.write_all(&len.to_le_bytes()).is_err() {
-                        return false;
-                    }
-                    if f.write_all(combined.as_bytes()).is_err() {
-                        return false;
-                    }
-                }
+            for e in self.table2.iter().flatten() {
+                if f.write_all(&[2u8]).is_err() { return false; }
+                let combined = format!("{}:{}", e.0, e.1);
+                let len = combined.len() as u32;
+                if f.write_all(&len.to_le_bytes()).is_err() { return false; }
+                if f.write_all(combined.as_bytes()).is_err() { return false; }
             }
             return true;
         }
@@ -300,34 +250,22 @@ impl Cuckootable {
             Err(_) => return false,
         };
         let mut marker = [0u8; 1];
-        if f.read_exact(&mut marker).is_err() || marker[0] != b'C' {
-            return false;
-        }
+        if f.read_exact(&mut marker).is_err() || marker[0] != b'C' { return false; }
         let mut cap_bytes = [0u8; 4];
-        if f.read_exact(&mut cap_bytes).is_err() {
-            return false;
-        }
+        if f.read_exact(&mut cap_bytes).is_err() { return false; }
         let cap = u32::from_le_bytes(cap_bytes) as usize;
         let mut count_bytes = [0u8; 4];
-        if f.read_exact(&mut count_bytes).is_err() {
-            return false;
-        }
+        if f.read_exact(&mut count_bytes).is_err() { return false; }
         let count = u32::from_le_bytes(count_bytes);
         let mut loaded = Self::new(cap);
         for _ in 0..count {
             let mut t = [0u8; 1];
-            if f.read_exact(&mut t).is_err() {
-                return false;
-            }
+            if f.read_exact(&mut t).is_err() { return false; }
             let mut len_bytes = [0u8; 4];
-            if f.read_exact(&mut len_bytes).is_err() {
-                return false;
-            }
+            if f.read_exact(&mut len_bytes).is_err() { return false; }
             let len = u32::from_le_bytes(len_bytes) as usize;
             let mut buf = vec![0u8; len];
-            if len > 0 && f.read_exact(&mut buf).is_err() {
-                return false;
-            }
+            if len > 0 && f.read_exact(&mut buf).is_err() { return false; }
             let s = match String::from_utf8(buf) {
                 Ok(s) => s,
                 Err(_) => return false,

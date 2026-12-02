@@ -1,8 +1,6 @@
-use data_structures::{Chaintable, Cuckootable, DoubleList, ForwardList, MyArray, MyQueue, MyStack, RBTree};
+use data_structures::{Chaintable, Cuckootable, MyArray, MyQueue, MyStack, RBTree};
 use std::collections::HashMap;
 use std::env;
-use std::fs;
-use std::io::{self, Write};
 
 struct Options {
     file: String,
@@ -22,34 +20,21 @@ fn parse_args() -> Option<Options> {
         match args[i].as_str() {
             "--file" => {
                 i += 1;
-                if i < args.len() {
-                    opt.file = args[i].clone();
-                }
+                if i < args.len() { opt.file = args[i].clone(); }
             }
             "--format" => {
                 i += 1;
-                if i < args.len() {
-                    opt.binary = args[i] == "binary";
-                }
+                if i < args.len() { opt.binary = args[i] == "binary"; }
             }
             "--query" => {
                 i += 1;
-                if i < args.len() {
-                    opt.query = args[i].clone();
-                }
+                if i < args.len() { opt.query = args[i].clone(); }
             }
-            _ => {
-                eprintln!("Unknown argument: {}", args[i]);
-                return None;
-            }
+            _ => {}
         }
         i += 1;
     }
-    if opt.query.is_empty() {
-        None
-    } else {
-        Some(opt)
-    }
+    if opt.query.is_empty() { None } else { Some(opt) }
 }
 
 struct Storage {
@@ -78,15 +63,51 @@ fn struct_file(base: &str, t: &str, name: &str) -> String {
     format!("{base}.{t}.{name}")
 }
 
-fn save_struct<T, F>(f_name: &str, binary: bool, s: &T, save_txt: F, save_bin: F) -> bool
-where
-    F: Fn(&T, &str) -> bool,
-{
-    if binary {
-        save_bin(s, f_name)
-    } else {
-        save_txt(s, f_name)
-    }
+/// Загружает все возможные структуры из файлов в Storage
+fn load_all(storage: &mut Storage, opt: &Options) {
+    // Список известных имён — парсим из query, чтобы знать, что грузить
+    let parts: Vec<&str> = opt.query.split_whitespace().collect();
+    if parts.len() < 2 { return; }
+    let name = parts[1];
+    
+    // Стек
+    let f = struct_file(&opt.file, "stack", name);
+    let mut s = MyStack::new();
+    s.create();
+    let loaded = if opt.binary { s.load_binary(&f) } else { s.load_from_file(&f) };
+    if loaded { storage.stacks.insert(name.to_string(), s); }
+    
+    // Очередь
+    let f = struct_file(&opt.file, "queue", name);
+    let mut q = MyQueue::new();
+    q.create();
+    let loaded = if opt.binary { q.load_binary(&f) } else { q.load_from_file(&f) };
+    if loaded { storage.queues.insert(name.to_string(), q); }
+    
+    // Массив
+    let f = struct_file(&opt.file, "array", name);
+    let mut a = MyArray::new();
+    a.create();
+    let loaded = if opt.binary { a.load_binary(&f) } else { a.load_from_file(&f) };
+    if loaded { storage.arrays.insert(name.to_string(), a); }
+    
+    // Дерево
+    let f = struct_file(&opt.file, "tree", name);
+    let mut t = RBTree::new();
+    let loaded = if opt.binary { t.load_binary(&f) } else { t.load_from_file(&f) };
+    if loaded { storage.trees.insert(name.to_string(), t); }
+    
+    // Chaintable
+    let f = struct_file(&opt.file, "chain", name);
+    let mut h = Chaintable::new(10);
+    let loaded = if opt.binary { h.load_binary(&f) } else { h.load_from_file(&f) };
+    if loaded { storage.chaintables.insert(name.to_string(), h); }
+    
+    // Cuckootable
+    let f = struct_file(&opt.file, "cuckoo", name);
+    let mut c = Cuckootable::new(10);
+    let loaded = if opt.binary { c.load_binary(&f) } else { c.load_from_file(&f) };
+    if loaded { storage.cuckootables.insert(name.to_string(), c); }
 }
 
 fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
@@ -100,29 +121,19 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
 
     match cmd {
         "SPUSH" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let value = parts[2];
             let st = storage.stacks.entry(name.to_string()).or_insert_with(MyStack::new);
             st.push(value.to_string());
             let f = struct_file(&opt.file, "stack", name);
-            if opt.binary {
-                st.save_binary(&f);
-            } else {
-                st.save_to_file(&f);
-            }
+            if opt.binary { st.save_binary(&f); } else { st.save_to_file(&f); }
             println!("OK");
         }
         "SPOP" => {
             if let Some(st) = storage.stacks.get_mut(name) {
                 println!("{}", st.pop());
                 let f = struct_file(&opt.file, "stack", name);
-                if opt.binary {
-                    st.save_binary(&f);
-                } else {
-                    st.save_to_file(&f);
-                }
+                if opt.binary { st.save_binary(&f); } else { st.save_to_file(&f); }
             } else {
                 eprintln!("No stack {name}");
                 return 3;
@@ -137,29 +148,19 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "QPUSH" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let value = parts[2];
             let q = storage.queues.entry(name.to_string()).or_insert_with(MyQueue::new);
             q.push(value.to_string());
             let f = struct_file(&opt.file, "queue", name);
-            if opt.binary {
-                q.save_binary(&f);
-            } else {
-                q.save_to_file(&f);
-            }
+            if opt.binary { q.save_binary(&f); } else { q.save_to_file(&f); }
             println!("OK");
         }
         "QPOP" => {
             if let Some(q) = storage.queues.get_mut(name) {
                 println!("{}", q.pop());
                 let f = struct_file(&opt.file, "queue", name);
-                if opt.binary {
-                    q.save_binary(&f);
-                } else {
-                    q.save_to_file(&f);
-                }
+                if opt.binary { q.save_binary(&f); } else { q.save_to_file(&f); }
             } else {
                 eprintln!("No queue {name}");
                 return 3;
@@ -174,24 +175,16 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "AADD" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let value = parts[2];
             let a = storage.arrays.entry(name.to_string()).or_insert_with(MyArray::new);
             a.push_back(value.to_string());
             let f = struct_file(&opt.file, "array", name);
-            if opt.binary {
-                a.save_binary(&f);
-            } else {
-                a.save_to_file(&f);
-            }
+            if opt.binary { a.save_binary(&f); } else { a.save_to_file(&f); }
             println!("OK");
         }
         "AGET" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let idx: i64 = match parts[2].parse() {
                 Ok(n) => n,
                 Err(_) => return 2,
@@ -204,24 +197,16 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "TADD" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             let t = storage.trees.entry(name.to_string()).or_insert_with(RBTree::new);
             t.insert(key.to_string());
             let f = struct_file(&opt.file, "tree", name);
-            if opt.binary {
-                t.save_binary(&f);
-            } else {
-                t.save_to_file(&f);
-            }
+            if opt.binary { t.save_binary(&f); } else { t.save_to_file(&f); }
             println!("OK");
         }
         "TFIND" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             if let Some(t) = storage.trees.get(name) {
                 println!("{}", if t.find(key) { "FOUND" } else { "NOT_FOUND" });
@@ -231,18 +216,12 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "TDEL" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             if let Some(t) = storage.trees.get_mut(name) {
                 t.remove(key);
                 let f = struct_file(&opt.file, "tree", name);
-                if opt.binary {
-                    t.save_binary(&f);
-                } else {
-                    t.save_to_file(&f);
-                }
+                if opt.binary { t.save_binary(&f); } else { t.save_to_file(&f); }
                 println!("OK");
             } else {
                 eprintln!("No tree {name}");
@@ -250,28 +229,17 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "HINS" => {
-            if parts.len() < 4 {
-                return 2;
-            }
+            if parts.len() < 4 { return 2; }
             let key = parts[2];
             let value = parts[3];
-            let h = storage
-                .chaintables
-                .entry(name.to_string())
-                .or_insert_with(|| Chaintable::new(10));
+            let h = storage.chaintables.entry(name.to_string()).or_insert_with(|| Chaintable::new(10));
             h.insert(key.to_string(), value.to_string());
             let f = struct_file(&opt.file, "chain", name);
-            if opt.binary {
-                h.save_binary(&f);
-            } else {
-                h.save_to_file(&f);
-            }
+            if opt.binary { h.save_binary(&f); } else { h.save_to_file(&f); }
             println!("OK");
         }
         "HGET" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             if let Some(h) = storage.chaintables.get(name) {
                 println!("{}", h.get(key));
@@ -281,18 +249,12 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "HDEL" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             if let Some(h) = storage.chaintables.get_mut(name) {
                 h.remove(key);
                 let f = struct_file(&opt.file, "chain", name);
-                if opt.binary {
-                    h.save_binary(&f);
-                } else {
-                    h.save_to_file(&f);
-                }
+                if opt.binary { h.save_binary(&f); } else { h.save_to_file(&f); }
                 println!("OK");
             } else {
                 eprintln!("No chaintable {name}");
@@ -300,28 +262,17 @@ fn run_query(storage: &mut Storage, query: &str, opt: &Options) -> i32 {
             }
         }
         "CINS" => {
-            if parts.len() < 4 {
-                return 2;
-            }
+            if parts.len() < 4 { return 2; }
             let key = parts[2];
             let value = parts[3];
-            let h = storage
-                .cuckootables
-                .entry(name.to_string())
-                .or_insert_with(|| Cuckootable::new(10));
+            let h = storage.cuckootables.entry(name.to_string()).or_insert_with(|| Cuckootable::new(10));
             h.insert(key.to_string(), value.to_string());
             let f = struct_file(&opt.file, "cuckoo", name);
-            if opt.binary {
-                h.save_binary(&f);
-            } else {
-                h.save_to_file(&f);
-            }
+            if opt.binary { h.save_binary(&f); } else { h.save_to_file(&f); }
             println!("OK");
         }
         "CGET" => {
-            if parts.len() < 3 {
-                return 2;
-            }
+            if parts.len() < 3 { return 2; }
             let key = parts[2];
             if let Some(h) = storage.cuckootables.get(name) {
                 println!("{}", h.get(key));
@@ -351,6 +302,10 @@ fn main() {
     };
 
     let mut storage = Storage::new();
+    
+    // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: загружаем данные из файлов ПЕРЕД выполнением команды
+    load_all(&mut storage, &opt);
+    
     let rc = run_query(&mut storage, &opt.query, &opt);
     std::process::exit(rc);
 }

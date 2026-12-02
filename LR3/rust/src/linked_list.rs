@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Node {
@@ -105,7 +105,7 @@ impl ForwardList {
     }
 
     pub fn remove(&mut self, target: &str) {
-        if self.head.as_ref().map_or(false, |n| n.value == target) {
+        if self.head.as_ref().is_some_and(|n| n.value == target) {
             let node = self.head.take().unwrap();
             self.head = node.next;
             return;
@@ -115,7 +115,7 @@ impl ForwardList {
             let should_remove = cur
                 .as_ref()
                 .and_then(|n| n.next.as_ref())
-                .map_or(false, |n| n.value == target);
+                .is_some_and(|n| n.value == target);
             if should_remove {
                 let removed = cur.as_mut().unwrap().next.take().unwrap();
                 cur.as_mut().unwrap().next = removed.next;
@@ -129,7 +129,7 @@ impl ForwardList {
     }
 
     pub fn insert_before(&mut self, target: &str, val: String) {
-        if self.head.as_ref().map_or(false, |n| n.value == target) {
+        if self.head.as_ref().is_some_and(|n| n.value == target) {
             let new_node = Box::new(Node {
                 value: val,
                 next: self.head.take(),
@@ -142,7 +142,7 @@ impl ForwardList {
             let found = cur
                 .as_ref()
                 .and_then(|n| n.next.as_ref())
-                .map_or(false, |n| n.value == target);
+                .is_some_and(|n| n.value == target);
             if found {
                 let new_node = Box::new(Node {
                     value: val,
