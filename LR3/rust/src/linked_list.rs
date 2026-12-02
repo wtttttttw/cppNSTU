@@ -172,6 +172,50 @@ impl ForwardList {
             cur = &mut node.next;
         }
     }
+    
+        pub fn remove_after(&mut self, target: &str) {
+        let mut cur = &mut self.head;
+        while let Some(node) = cur {
+            if node.value == target {
+                if let Some(removed) = node.next.take() {
+                    node.next = removed.next;
+                }
+                return;
+            }
+            cur = &mut node.next;
+        }
+    }
+
+    pub fn remove_before(&mut self, target: &str) {
+        if self.head.is_none() || self.head.as_ref().unwrap().next.is_none() {
+            return;
+        }
+        if self.head.as_ref().unwrap().next.as_ref().unwrap().value == target {
+            self.pop_front();
+            return;
+        }
+        let mut cur = &mut self.head;
+        loop {
+            let next_next_is_target = cur
+                .as_ref()
+                .and_then(|n| n.next.as_ref())
+                .and_then(|n| n.next.as_ref())
+                .is_some_and(|n| n.value == target);
+            
+            if next_next_is_target {
+                if let Some(removed) = cur.as_mut().unwrap().next.take() {
+                    cur.as_mut().unwrap().next = removed.next;
+                }
+                return;
+            }
+            
+            if cur.as_ref().unwrap().next.is_none() || cur.as_ref().unwrap().next.as_ref().unwrap().next.is_none() {
+                return;
+            }
+            
+            cur = &mut cur.as_mut().unwrap().next;
+        }
+    }
 
     pub fn swap(&mut self, other: &mut Self) {
         std::mem::swap(&mut self.head, &mut other.head);
