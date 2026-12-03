@@ -231,13 +231,4 @@ fn main() {
     for (name, (avg, min, max)) in results {
         println!("{:<22} {:>10.2} {:>10.2} {:>10.2}", name, avg, min, max);
     }
-
-    println!("\n=== Comparative Analysis ===");
-    println!(r#"
-Mutex          — сбалансированный, уходит в sleep при конкуренции.
-Semaphore      — более общий примитив (N одновременных входов).
-Barrier        — синхронизация фаз, сильно замедляет.
-SpinLock       — быстр при низкой конкуренции, жрёт CPU при высокой.
-SpinWait-like  — улучшенный spin с backoff (yield → sleep).
-"#);
 }
