@@ -7,81 +7,81 @@
 #include <atomic>
 #include <string>
 
-constexpr int N = 5;                    // количество философов
-constexpr int MAX_MEALS = 5;            // сколько раз каждый философ поест
+using namespace std;
 
-std::mutex forks[N];                    // вилки
-std::mutex print_mutex;                 // для красивого вывода
-std::atomic<bool> running{true};
+constexpr int N = 5;                    // РєРѕР»РёС‡РµСЃС‚РІРѕ С„РёР»РѕСЃРѕС„РѕРІ
+constexpr int MAX_MEALS = 5;            // СЃРєРѕР»СЊРєРѕ СЂР°Р· РєР°Р¶РґС‹Р№ С„РёР»РѕСЃРѕС„ РїРѕРµСЃС‚
 
-std::string state_name[] = {
-    "размышляет",
-    "голоден",
-    "ест"
+mutex forks[N];                         // РІРёР»РєРё
+mutex print_mutex;                      // РґР»СЏ РєСЂР°СЃРёРІРѕРіРѕ РІС‹РІРѕРґР°
+atomic<bool> running{true};
+
+string state_name[] = {
+    "СЂР°Р·РјС‹С€Р»СЏРµС‚",
+    "РіРѕР»РѕРґРµРЅ",
+    "РµСЃС‚"
 };
 
 enum class State { Thinking, Hungry, Eating };
 
 // ============================================================
-//  Философ
+//  Р¤РёР»РѕСЃРѕС„
 // ============================================================
 void philosopher(int id)
 {
-    std::mt19937 gen(std::random_device{}() + id);
-    std::uniform_int_distribution<int> think_time(200, 800);
-    std::uniform_int_distribution<int> eat_time(300, 700);
+    mt19937 gen(random_device{}() + id);
+    uniform_int_distribution<int> think_time(200, 800);
+    uniform_int_distribution<int> eat_time(300, 700);
 
     int left  = id;
     int right = (id + 1) % N;
 
-    // Чтобы избежать deadlock — всегда берём вилки в порядке возрастания номеров
-    int first  = std::min(left, right);
-    int second = std::max(left, right);
+    // Р§С‚РѕР±С‹ РёР·Р±РµР¶Р°С‚СЊ deadlock вЂ” РІСЃРµРіРґР° Р±РµСЂС‘Рј РІРёР»РєРё РІ РїРѕСЂСЏРґРєРµ РІРѕР·СЂР°СЃС‚Р°РЅРёСЏ РЅРѕРјРµСЂРѕРІ
+    int first  = min(left, right);
+    int second = max(left, right);
 
     int meals = 0;
 
     while (meals < MAX_MEALS && running)
     {
-        // ---------- Размышляет ----------
+        // ---------- Р Р°Р·РјС‹С€Р»СЏРµС‚ ----------
         {
-            std::lock_guard<std::mutex> lock(print_mutex);
-            std::cout << "Философ " << id << " размышляет...\n";
+            lock_guard<mutex> lock(print_mutex);
+            cout << "Р¤РёР»РѕСЃРѕС„ " << id << " СЂР°Р·РјС‹С€Р»СЏРµС‚...\n";
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(think_time(gen)));
+        this_thread::sleep_for(chrono::milliseconds(think_time(gen)));
 
-        // ---------- Хочет есть ----------
+        // ---------- РҐРѕС‡РµС‚ РµСЃС‚СЊ ----------
         {
-            std::lock_guard<std::mutex> lock(print_mutex);
-            std::cout << "Философ " << id << " голоден и пытается взять вилки "
-                      << first << " и " << second << "\n";
-        }
-
-        // Захват вилок в фиксированном порядке (решение проблемы deadlock)
-        std::unique_lock<std::mutex> lock1(forks[first]);
-        std::unique_lock<std::mutex> lock2(forks[second]);
-
-        // ---------- Ест ----------
-        {
-            std::lock_guard<std::mutex> lock(print_mutex);
-            std::cout << ">>> Философ " << id << " ЕСТ (вилки "
-                      << first << " и " << second << ")\n";
+            lock_guard<mutex> lock(print_mutex);
+            cout << "Р¤РёР»РѕСЃРѕС„ " << id << " РіРѕР»РѕРґРµРЅ Рё РїС‹С‚Р°РµС‚СЃСЏ РІР·СЏС‚СЊ РІРёР»РєРё "
+                 << first << " Рё " << second << "\n";
         }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(eat_time(gen)));
+        // Р—Р°С…РІР°С‚ РІРёР»РѕРє РІ С„РёРєСЃРёСЂРѕРІР°РЅРЅРѕРј РїРѕСЂСЏРґРєРµ (СЂРµС€РµРЅРёРµ РїСЂРѕР±Р»РµРјС‹ deadlock)
+        unique_lock<mutex> lock1(forks[first]);
+        unique_lock<mutex> lock2(forks[second]);
+
+        // ---------- Р•СЃС‚ ----------
+        {
+            lock_guard<mutex> lock(print_mutex);
+            cout << ">>> Р¤РёР»РѕСЃРѕС„ " << id << " Р•РЎРў (РІРёР»РєРё "
+                 << first << " Рё " << second << ")\n";
+        }
+        this_thread::sleep_for(chrono::milliseconds(eat_time(gen)));
         ++meals;
 
         {
-            std::lock_guard<std::mutex> lock(print_mutex);
-            std::cout << "Философ " << id << " закончил есть ("
-                      << meals << "/" << MAX_MEALS << ")\n";
+            lock_guard<mutex> lock(print_mutex);
+            cout << "Р¤РёР»РѕСЃРѕС„ " << id << " Р·Р°РєРѕРЅС‡РёР» РµСЃС‚СЊ ("
+                 << meals << "/" << MAX_MEALS << ")\n";
         }
-
-        // Вилки автоматически освобождаются при выходе из области видимости unique_lock
+        // Р’РёР»РєРё Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РѕСЃРІРѕР±РѕР¶РґР°СЋС‚СЃСЏ РїСЂРё РІС‹С…РѕРґРµ РёР· РѕР±Р»Р°СЃС‚Рё РІРёРґРёРјРѕСЃС‚Рё unique_lock
     }
 
     {
-        std::lock_guard<std::mutex> lock(print_mutex);
-        std::cout << "=== Философ " << id << " наелся и ушёл ===\n";
+        lock_guard<mutex> lock(print_mutex);
+        cout << "=== Р¤РёР»РѕСЃРѕС„ " << id << " РЅР°РµР»СЃСЏ Рё СѓС€С‘Р» ===\n";
     }
 }
 
@@ -90,12 +90,11 @@ void philosopher(int id)
 // ============================================================
 int main()
 {
-    std::cout << "=== Задача обедающих философов ===\n";
-    std::cout << "Философов: " << N << "\n";
-    std::cout << "Каждый поет " << MAX_MEALS << " раз\n\n";
+    cout << "=== Р—Р°РґР°С‡Р° РѕР±РµРґР°СЋС‰РёС… С„РёР»РѕСЃРѕС„РѕРІ ===\n";
+    cout << "Р¤РёР»РѕСЃРѕС„РѕРІ: " << N << "\n";
+    cout << "РљР°Р¶РґС‹Р№ РїРѕРµСЃС‚ " << MAX_MEALS << " СЂР°Р·\n";
 
-    std::vector<std::thread> philosophers;
-
+    vector<thread> philosophers;
     for (int i = 0; i < N; ++i) {
         philosophers.emplace_back(philosopher, i);
     }
@@ -104,6 +103,6 @@ int main()
         t.join();
     }
 
-    std::cout << "\nВсе философы закончили обед. Deadlock не возник.\n";
+    cout << "\nР’СЃРµ С„РёР»РѕСЃРѕС„С‹ Р·Р°РєРѕРЅС‡РёР»Рё РѕР±РµРґ. Deadlock РЅРµ РІРѕР·РЅРёРє.\n";
     return 0;
 }

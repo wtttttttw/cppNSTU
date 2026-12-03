@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, Barrier, atomic::{AtomicBool, Ordering}};
 use std::thread;
 use std::time::{Duration, Instant};
-use std::sync::mpsc;
+use std::sync::Condvar;
 use rand::Rng;
 
 const THREAD_COUNT: usize = 8;
@@ -9,15 +9,14 @@ const ITERATIONS: usize = 50_000;
 const RUNS: usize = 5;
 
 fn random_ascii(rng: &mut impl Rng) -> char {
-    (rng.gen_range(32u8..=126) as char)
+    rng.gen_range(32u8..=126) as char
 }
 
 // ---------- 1. Mutex ----------
 fn race_mutex(iterations: usize) -> String {
     let shared = Arc::new(Mutex::new(String::with_capacity(THREAD_COUNT * iterations)));
     let mut handles = vec![];
-
-    for id in 0..THREAD_COUNT {
+    for _id in 0..THREAD_COUNT {
         let shared = Arc::clone(&shared);
         handles.push(thread::spawn(move || {
             let mut rng = rand::thread_rng();
@@ -32,19 +31,14 @@ fn race_mutex(iterations: usize) -> String {
     Arc::try_unwrap(shared).unwrap().into_inner().unwrap()
 }
 
-// ---------- 2. Semaphore (через counting semaphore из parking_lot или std) ----------
-// В стандартной библиотеке Rust нет Semaphore до недавнего времени,
-// поэтому используем простой счётчик + Condvar (или parking_lot::Semaphore)
-use std::sync::{Condvar, Mutex as StdMutex};
-
+// ---------- 2. Semaphore ----------
 struct Semaphore {
-    count: StdMutex<isize>,
+    count: Mutex<isize>,
     cv: Condvar,
 }
-
 impl Semaphore {
     fn new(n: isize) -> Self {
-        Self { count: StdMutex::new(n), cv: Condvar::new() }
+        Self { count: Mutex::new(n), cv: Condvar::new() }
     }
     fn acquire(&self) {
         let mut count = self.count.lock().unwrap();
@@ -61,11 +55,10 @@ impl Semaphore {
 }
 
 fn race_semaphore(iterations: usize) -> String {
-    let shared = Arc::new(StdMutex::new(String::with_capacity(THREAD_COUNT * iterations)));
+    let shared = Arc::new(Mutex::new(String::with_capacity(THREAD_COUNT * iterations)));
     let sem = Arc::new(Semaphore::new(1));
     let mut handles = vec![];
-
-    for id in 0..THREAD_COUNT {
+    for _id in 0..THREAD_COUNT {
         let shared = Arc::clone(&shared);
         let sem = Arc::clone(&sem);
         handles.push(thread::spawn(move || {
@@ -90,8 +83,7 @@ fn race_barrier(iterations: usize) -> String {
     let shared = Arc::new(Mutex::new(String::with_capacity(THREAD_COUNT * iterations)));
     let barrier = Arc::new(Barrier::new(THREAD_COUNT));
     let mut handles = vec![];
-
-    for id in 0..THREAD_COUNT {
+    for _id in 0..THREAD_COUNT {
         let shared = Arc::clone(&shared);
         let barrier = Arc::clone(&barrier);
         handles.push(thread::spawn(move || {
@@ -114,7 +106,6 @@ fn race_barrier(iterations: usize) -> String {
 struct SpinLock {
     locked: AtomicBool,
 }
-
 impl SpinLock {
     fn new() -> Self {
         Self { locked: AtomicBool::new(false) }
@@ -130,11 +121,10 @@ impl SpinLock {
 }
 
 fn race_spinlock(iterations: usize) -> String {
-    let shared = Arc::new(StdMutex::new(String::with_capacity(THREAD_COUNT * iterations)));
+    let shared = Arc::new(Mutex::new(String::with_capacity(THREAD_COUNT * iterations)));
     let spin = Arc::new(SpinLock::new());
     let mut handles = vec![];
-
-    for id in 0..THREAD_COUNT {
+    for _id in 0..THREAD_COUNT {
         let shared = Arc::clone(&shared);
         let spin = Arc::clone(&spin);
         handles.push(thread::spawn(move || {
@@ -154,11 +144,10 @@ fn race_spinlock(iterations: usize) -> String {
     Arc::try_unwrap(shared).unwrap().into_inner().unwrap()
 }
 
-// ---------- 5. SpinWait-like (с backoff) ----------
+// ---------- 5. SpinWait-like ----------
 struct SpinWaitLock {
     locked: AtomicBool,
 }
-
 impl SpinWaitLock {
     fn new() -> Self {
         Self { locked: AtomicBool::new(false) }
@@ -182,11 +171,10 @@ impl SpinWaitLock {
 }
 
 fn race_spinwait(iterations: usize) -> String {
-    let shared = Arc::new(StdMutex::new(String::with_capacity(THREAD_COUNT * iterations)));
+    let shared = Arc::new(Mutex::new(String::with_capacity(THREAD_COUNT * iterations)));
     let sw = Arc::new(SpinWaitLock::new());
     let mut handles = vec![];
-
-    for id in 0..THREAD_COUNT {
+    for _id in 0..THREAD_COUNT {
         let shared = Arc::clone(&shared);
         let sw = Arc::clone(&sw);
         handles.push(thread::spawn(move || {
@@ -207,7 +195,7 @@ fn race_spinwait(iterations: usize) -> String {
 }
 
 // ---------- Benchmark ----------
-fn benchmark<F>(name: &str, f: F) -> (f64, f64, f64)
+fn benchmark<F>(_name: &str, f: F) -> (f64, f64, f64)
 where
     F: Fn(usize) -> String,
 {
@@ -228,7 +216,7 @@ where
 fn main() {
     println!("=== Race of threads with different synchronization primitives (Rust) ===");
     println!("Threads: {} | Iterations per thread: {} | Total ops: {}\n",
-             THREAD_COUNT, ITERATIONS, THREAD_COUNT * ITERATIONS);
+        THREAD_COUNT, ITERATIONS, THREAD_COUNT * ITERATIONS);
 
     let results = vec![
         ("std::Mutex", benchmark("Mutex", race_mutex)),
@@ -246,10 +234,10 @@ fn main() {
 
     println!("\n=== Comparative Analysis ===");
     println!(r#"
-1. Mutex          — сбалансированный, уходит в sleep при конкуренции.
-2. Semaphore      — более общий примитив (N одновременных входов).
-3. Barrier        — синхронизация фаз, сильно замедляет.
-4. SpinLock       — быстр при низкой конкуренции, жрёт CPU при высокой.
-5. SpinWait-like  — улучшенный spin с backoff (yield → sleep).
+Mutex          — сбалансированный, уходит в sleep при конкуренции.
+Semaphore      — более общий примитив (N одновременных входов).
+Barrier        — синхронизация фаз, сильно замедляет.
+SpinLock       — быстр при низкой конкуренции, жрёт CPU при высокой.
+SpinWait-like  — улучшенный spin с backoff (yield → sleep).
 "#);
 }

@@ -9,12 +9,7 @@ g++ -std=c++17 -O2 -pthread task3_philosophers.cpp -o task3
 
 
 
+cargo run --release --bin task1_race
+cargo run --release --bin task2_students
+cargo run --release --bin task3_philosophers
 
-rustc task1_race.rs -O -o task1
-./task1
-
-rustc task2_students.rs -O -o task2
-./task2
-
-rustc task3_philosophers.rs -O -o task3
-./task3

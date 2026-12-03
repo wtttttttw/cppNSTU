@@ -8,65 +8,63 @@
 #include <iomanip>
 #include <algorithm>
 
+using namespace std;
+
 // ============================================================
-//  Структура студента
+//  РЎС‚СЂСѓРєС‚СѓСЂР° СЃС‚СѓРґРµРЅС‚Р°
 // ============================================================
 struct Student {
-    std::string fio;
+    string fio;
     int course;
     int debts;
 };
 
 // ============================================================
-//  Генерация тестовых данных
+//  Р“РµРЅРµСЂР°С†РёСЏ С‚РµСЃС‚РѕРІС‹С… РґР°РЅРЅС‹С…
 // ============================================================
-std::vector<Student> generate_students(size_t count)
+vector<Student> generate_students(size_t count)
 {
-    std::vector<Student> students;
+    vector<Student> students;
     students.reserve(count);
 
-    static const std::vector<std::string> last_names = {
-        "Иванов", "Петров", "Сидоров", "Козлов", "Смирнов",
-        "Попов", "Лебедев", "Новиков", "Морозов", "Волков",
-        "Алексеев", "Кузнецов", "Соколов", "Михайлов", "Фёдоров"
+    static const vector<string> last_names = {
+        "РРІР°РЅРѕРІ", "РџРµС‚СЂРѕРІ", "РЎРёРґРѕСЂРѕРІ", "РљРѕР·Р»РѕРІ", "РЎРјРёСЂРЅРѕРІ",
+        "РџРѕРїРѕРІ", "Р›РµР±РµРґРµРІ", "РќРѕРІРёРєРѕРІ", "РњРѕСЂРѕР·РѕРІ", "Р’РѕР»РєРѕРІ",
+        "РђР»РµРєСЃРµРµРІ", "РљСѓР·РЅРµС†РѕРІ", "РЎРѕРєРѕР»РѕРІ", "РњРёС…Р°Р№Р»РѕРІ", "Р¤С‘РґРѕСЂРѕРІ"
+    };
+    static const vector<string> first_names = {
+        "РђР»РµРєСЃРµР№", "Р”РјРёС‚СЂРёР№", "РРІР°РЅ", "РЎРµСЂРіРµР№", "РђРЅРґСЂРµР№",
+        "РњР°РєСЃРёРј", "РђСЂС‚С‘Рј", "РќРёРєРёС‚Р°", "РљРёСЂРёР»Р»", "Р•РіРѕСЂ"
+    };
+    static const vector<string> patronymics = {
+        "РђР»РµРєСЃР°РЅРґСЂРѕРІРёС‡", "Р”РјРёС‚СЂРёРµРІРёС‡", "РРІР°РЅРѕРІРёС‡", "РЎРµСЂРіРµРµРІРёС‡",
+        "РђРЅРґСЂРµРµРІРёС‡", "РњР°РєСЃРёРјРѕРІРёС‡", "РђСЂС‚С‘РјРѕРІРёС‡", "РќРёРєРёС‚РёС‡"
     };
 
-    static const std::vector<std::string> first_names = {
-        "Алексей", "Дмитрий", "Иван", "Сергей", "Андрей",
-        "Максим", "Артём", "Никита", "Кирилл", "Егор"
-    };
-
-    static const std::vector<std::string> patronymics = {
-        "Александрович", "Дмитриевич", "Иванович", "Сергеевич",
-        "Андреевич", "Максимович", "Артёмович", "Никитич"
-    };
-
-    std::mt19937 gen(std::random_device{}());
-    std::uniform_int_distribution<int> course_dist(1, 6);
-    std::uniform_int_distribution<int> debts_dist(0, 12);
-    std::uniform_int_distribution<size_t> ln_dist(0, last_names.size() - 1);
-    std::uniform_int_distribution<size_t> fn_dist(0, first_names.size() - 1);
-    std::uniform_int_distribution<size_t> pt_dist(0, patronymics.size() - 1);
+    mt19937 gen(random_device{}());
+    uniform_int_distribution<int> course_dist(1, 6);
+    uniform_int_distribution<int> debts_dist(0, 12);
+    uniform_int_distribution<size_t> ln_dist(0, last_names.size() - 1);
+    uniform_int_distribution<size_t> fn_dist(0, first_names.size() - 1);
+    uniform_int_distribution<size_t> pt_dist(0, patronymics.size() - 1);
 
     for (size_t i = 0; i < count; ++i) {
-        std::string fio = last_names[ln_dist(gen)] + " " +
-                          first_names[fn_dist(gen)] + " " +
-                          patronymics[pt_dist(gen)];
-
+        string fio = last_names[ln_dist(gen)] + " " +
+                     first_names[fn_dist(gen)] + " " +
+                     patronymics[pt_dist(gen)];
         students.push_back({fio, course_dist(gen), debts_dist(gen)});
     }
     return students;
 }
 
 // ============================================================
-//  Последовательная обработка
+//  РџРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР°
 // ============================================================
-std::vector<std::string> process_sequential(const std::vector<Student>& students,
-                                            int Z, int K)
+vector<string> process_sequential(const vector<Student>& students,
+                                  int Z, int K)
 {
-    std::vector<std::string> result;
-    result.reserve(students.size() / 10); // примерная оценка
-
+    vector<string> result;
+    result.reserve(students.size() / 10); // РїСЂРёРјРµСЂРЅР°СЏ РѕС†РµРЅРєР°
     for (const auto& s : students) {
         if (s.debts > Z && s.course > K) {
             result.push_back(s.fio);
@@ -76,45 +74,43 @@ std::vector<std::string> process_sequential(const std::vector<Student>& students
 }
 
 // ============================================================
-//  Многопоточная обработка
+//  РњРЅРѕРіРѕРїРѕС‚РѕС‡РЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР°
 // ============================================================
-std::vector<std::string> process_parallel(const std::vector<Student>& students,
-                                          int Z, int K, int thread_count)
+vector<string> process_parallel(const vector<Student>& students,
+                                int Z, int K, int thread_count)
 {
     if (thread_count <= 1 || students.empty()) {
         return process_sequential(students, Z, K);
     }
 
-    std::vector<std::string> result;
-    std::mutex result_mutex;
-    std::vector<std::thread> threads;
+    vector<string> result;
+    mutex result_mutex;
+    vector<thread> threads;
 
     const size_t total = students.size();
-    const size_t chunk = (total + thread_count - 1) / thread_count; // округление вверх
+    const size_t chunk = (total + thread_count - 1) / thread_count; // РѕРєСЂСѓРіР»РµРЅРёРµ РІРІРµСЂС…
 
     auto worker = [&](size_t start, size_t end) {
-        std::vector<std::string> local;
+        vector<string> local;
         local.reserve((end - start) / 8);
-
         for (size_t i = start; i < end; ++i) {
             const auto& s = students[i];
             if (s.debts > Z && s.course > K) {
                 local.push_back(s.fio);
             }
         }
-
-        // Добавляем локальный результат в общий
+        // Р”РѕР±Р°РІР»СЏРµРј Р»РѕРєР°Р»СЊРЅС‹Р№ СЂРµР·СѓР»СЊС‚Р°С‚ РІ РѕР±С‰РёР№
         if (!local.empty()) {
-            std::lock_guard<std::mutex> lock(result_mutex);
+            lock_guard<mutex> lock(result_mutex);
             result.insert(result.end(),
-                          std::make_move_iterator(local.begin()),
-                          std::make_move_iterator(local.end()));
+                          make_move_iterator(local.begin()),
+                          make_move_iterator(local.end()));
         }
     };
 
     for (int t = 0; t < thread_count; ++t) {
         size_t start = t * chunk;
-        size_t end   = std::min(start + chunk, total);
+        size_t end   = min(start + chunk, total);
         if (start >= total) break;
         threads.emplace_back(worker, start, end);
     }
@@ -122,20 +118,19 @@ std::vector<std::string> process_parallel(const std::vector<Student>& students,
     for (auto& th : threads) {
         th.join();
     }
-
     return result;
 }
 
 // ============================================================
-//  Измерение времени
+//  РР·РјРµСЂРµРЅРёРµ РІСЂРµРјРµРЅРё
 // ============================================================
 template<typename Func>
 double measure_ms(Func&& f)
 {
-    auto start = std::chrono::high_resolution_clock::now();
+    auto start = chrono::high_resolution_clock::now();
     f();
-    auto end = std::chrono::high_resolution_clock::now();
-    return std::chrono::duration<double, std::milli>(end - start).count();
+    auto end = chrono::high_resolution_clock::now();
+    return chrono::duration<double, milli>(end - start).count();
 }
 
 // ============================================================
@@ -143,81 +138,77 @@ double measure_ms(Func&& f)
 // ============================================================
 int main()
 {
-    // -------------------- Ввод параметров --------------------
+    // -------------------- Р’РІРѕРґ РїР°СЂР°РјРµС‚СЂРѕРІ --------------------
     size_t array_size;
     int thread_count;
     int Z, K;
 
-    std::cout << "=== Многопоточная обработка студентов (вариант 2) ===\n\n";
-
-    std::cout << "Размер массива студентов: ";
-    std::cin >> array_size;
-
-    std::cout << "Количество потоков: ";
-    std::cin >> thread_count;
-
-    std::cout << "Порог задолженностей Z (найти > Z): ";
-    std::cin >> Z;
-
-    std::cout << "Минимальный курс K (найти > K): ";
-    std::cin >> K;
+    cout << "=== РњРЅРѕРіРѕРїРѕС‚РѕС‡РЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР° СЃС‚СѓРґРµРЅС‚РѕРІ (РІР°СЂРёР°РЅС‚ 2) ===\n";
+    cout << "Р Р°Р·РјРµСЂ РјР°СЃСЃРёРІР° СЃС‚СѓРґРµРЅС‚РѕРІ: ";
+    cin >> array_size;
+    cout << "РљРѕР»РёС‡РµСЃС‚РІРѕ РїРѕС‚РѕРєРѕРІ: ";
+    cin >> thread_count;
+    cout << "РџРѕСЂРѕРі Р·Р°РґРѕР»Р¶РµРЅРЅРѕСЃС‚РµР№ Z (РЅР°Р№С‚Рё > Z): ";
+    cin >> Z;
+    cout << "РњРёРЅРёРјР°Р»СЊРЅС‹Р№ РєСѓСЂСЃ K (РЅР°Р№С‚Рё > K): ";
+    cin >> K;
 
     if (array_size == 0) {
-        std::cout << "Размер массива должен быть > 0\n";
+        cout << "Р Р°Р·РјРµСЂ РјР°СЃСЃРёРІР° РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ > 0\n";
         return 1;
     }
     if (thread_count < 1) thread_count = 1;
 
-    // -------------------- Генерация данных --------------------
-    std::cout << "\nГенерация " << array_size << " студентов...\n";
+    // -------------------- Р“РµРЅРµСЂР°С†РёСЏ РґР°РЅРЅС‹С… --------------------
+    cout << "\nР“РµРЅРµСЂР°С†РёСЏ " << array_size << " СЃС‚СѓРґРµРЅС‚РѕРІ...\n";
     auto students = generate_students(array_size);
 
-    // -------------------- Последовательная обработка --------------------
-    std::vector<std::string> seq_result;
+    // -------------------- РџРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР° --------------------
+    vector<string> seq_result;
     double seq_time = measure_ms([&] {
         seq_result = process_sequential(students, Z, K);
     });
 
-    // -------------------- Многопоточная обработка --------------------
-    std::vector<std::string> par_result;
+    // -------------------- РњРЅРѕРіРѕРїРѕС‚РѕС‡РЅР°СЏ РѕР±СЂР°Р±РѕС‚РєР° --------------------
+    vector<string> par_result;
     double par_time = measure_ms([&] {
         par_result = process_parallel(students, Z, K, thread_count);
     });
 
-    // -------------------- Вывод результатов --------------------
-    std::cout << std::fixed << std::setprecision(3);
-    std::cout << "\n========== РЕЗУЛЬТАТЫ ==========\n";
-    std::cout << "Время без многопоточности : " << seq_time << " мс\n";
-    std::cout << "Время с многопоточностью  : " << par_time << " мс\n";
+    // -------------------- Р’С‹РІРѕРґ СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ --------------------
+    cout << fixed << setprecision(3);
+    cout << "\n========== Р Р•Р—РЈР›Р¬РўРђРўР« ==========\n";
+    cout << "Р’СЂРµРјСЏ Р±РµР· РјРЅРѕРіРѕРїРѕС‚РѕС‡РЅРѕСЃС‚Рё : " << seq_time << " РјСЃ\n";
+    cout << "Р’СЂРµРјСЏ СЃ РјРЅРѕРіРѕРїРѕС‚РѕС‡РЅРѕСЃС‚СЊСЋ  : " << par_time << " РјСЃ\n";
 
     if (par_time > 0.0) {
         double speedup = seq_time / par_time;
-        std::cout << "Ускорение                 : " << std::setprecision(2)
-                  << speedup << "x\n";
+        cout << "РЈСЃРєРѕСЂРµРЅРёРµ                 : " << setprecision(2)
+             << speedup << "x\n";
     }
 
-    std::cout << "\nНайдено студентов на отчисление: " << par_result.size() << "\n";
+    cout << "\nРќР°Р№РґРµРЅРѕ СЃС‚СѓРґРµРЅС‚РѕРІ РЅР° РѕС‚С‡РёСЃР»РµРЅРёРµ: " << par_result.size() << "\n";
 
-    // Проверка корректности
+    // РџСЂРѕРІРµСЂРєР° РєРѕСЂСЂРµРєС‚РЅРѕСЃС‚Рё
     if (seq_result.size() != par_result.size()) {
-        std::cout << "ВНИМАНИЕ: количество результатов не совпадает!\n";
+        cout << "Р’РќРРњРђРќРР•: РєРѕР»РёС‡РµСЃС‚РІРѕ СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ РЅРµ СЃРѕРІРїР°РґР°РµС‚!\n";
     }
 
-    // Вывод списка (ограничим, если слишком много)
+    // Р’С‹РІРѕРґ СЃРїРёСЃРєР° (РѕРіСЂР°РЅРёС‡РёРј, РµСЃР»Рё СЃР»РёС€РєРѕРј РјРЅРѕРіРѕ)
     const size_t max_print = 30;
-    std::cout << "\nСписок студентов (первые " << std::min(par_result.size(), max_print) << "):\n";
-    for (size_t i = 0; i < std::min(par_result.size(), max_print); ++i) {
-        std::cout << "  " << (i + 1) << ". " << par_result[i] << "\n";
+    cout << "\nРЎРїРёСЃРѕРє СЃС‚СѓРґРµРЅС‚РѕРІ (РїРµСЂРІС‹Рµ " << min(par_result.size(), max_print) << "):\n";
+    for (size_t i = 0; i < min(par_result.size(), max_print); ++i) {
+        cout << "  " << (i + 1) << ". " << par_result[i] << "\n";
     }
     if (par_result.size() > max_print) {
-        std::cout << "  ... и ещё " << (par_result.size() - max_print) << " студентов\n";
+        cout << "  ... Рё РµС‰С‘ " << (par_result.size() - max_print) << " СЃС‚СѓРґРµРЅС‚РѕРІ\n";
     }
 
-    // -------------------- Дополнительная статистика --------------------
-    std::cout << "\n--- Параметры поиска ---\n";
-    std::cout << "Задолженностей > " << Z << "\n";
-    std::cout << "Курс > " << K << "\n";
-    std::cout << "Всего студентов: " << students.size() << "\n";
+    // -------------------- Р”РѕРїРѕР»РЅРёС‚РµР»СЊРЅР°СЏ СЃС‚Р°С‚РёСЃС‚РёРєР° --------------------
+    cout << "\n--- РџР°СЂР°РјРµС‚СЂС‹ РїРѕРёСЃРєР° ---\n";
+    cout << "Р—Р°РґРѕР»Р¶РµРЅРЅРѕСЃС‚РµР№ > " << Z << "\n";
+    cout << "РљСѓСЂСЃ > " << K << "\n";
+    cout << "Р’СЃРµРіРѕ СЃС‚СѓРґРµРЅС‚РѕРІ: " << students.size() << "\n";
 
     return 0;
 }

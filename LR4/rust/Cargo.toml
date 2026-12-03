@@ -1,2 +1,19 @@
+[package]
+name = "tasks"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "task1_race"
+path = "task1_race.rs"
+
+[[bin]]
+name = "task2_students"
+path = "task2_students.rs"
+
+[[bin]]
+name = "task3_philosophers"
+path = "task3_philosophers.rs"
+
 [dependencies]
 rand = "0.8"
