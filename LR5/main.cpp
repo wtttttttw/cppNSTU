@@ -1,4 +1,4 @@
-#include "MapGenerator.h"
+#include "MapGenerator.cpp"
 #include <iostream>
 #include <limits>
 #include <string>
