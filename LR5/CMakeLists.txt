@@ -6,9 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_executable(perlin_map
     main.cpp
-    WorldMap.h
-    MapGenerator.h
-    PerlinNoise.h
+    WorldMap.cpp
+    MapGenerator.cpp
+    PerlinNoise.cpp
     Terrain.h
-    Terrains.h
+    Terrains.cpp
 )
